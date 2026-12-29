@@ -1,7 +1,9 @@
 """Фикстуры pytest: подготовка ресурсов и внедрение зависимостей в тесты."""
+import os
 import time
 import pytest
 from selenium import webdriver
+from selenium.webdriver.remote.client_config import ClientConfig
 from tests.lesson1.models import Account
 from tests.lesson1.pages.login_page import LoginPage
 
@@ -52,7 +54,17 @@ def driver(browser_settings, request):
     marker = request.node.get_closest_marker('window_size')
     width, height = marker.args if marker else (1400, 1000)
     options.add_argument(f'--window-size={width},{height}')
-    browser = webdriver.Chrome(options=options)
+    username = os.getenv("SELENOID_USER")
+    password = os.getenv("SELENOID_PASSWORD")
+    if username or password or os.getenv("JENKINS_URL"):
+        if not username or not password:
+            pytest.fail("Настрой SELENOID_USER и SELENOID_PASSWORD в Jenkins Credentials", pytrace=False)
+        endpoint = "https://selenoid.qa.guru/wd/hub"
+        config = ClientConfig(remote_server_addr=endpoint, username=username, password=password)
+        options.set_capability("selenoid:options", {"screenResolution": "1920x1080x24"})
+        browser = webdriver.Remote(command_executor=endpoint, options=options, client_config=config)
+    else:
+        browser = webdriver.Chrome(options=options)
     try:
         browser.set_window_size(width, height)
         yield browser  # Объект браузера передаётся тесту и другим фикстурам.
