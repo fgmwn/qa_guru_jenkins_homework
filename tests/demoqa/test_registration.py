@@ -7,8 +7,8 @@ from tests.demoqa.registration_page import RegistrationPage
 @pytest.mark.ui
 @allure.feature("Регистрация на DemoQA")
 @allure.title("Регистрация студента на DemoQA")
-def test_student_registration(driver):
-    page = RegistrationPage(driver)
+def test_student_registration(driver, pytestconfig):
+    page = RegistrationPage(driver, pytestconfig.getoption("--base-url"))
     page.open()
     page.fill_student("Anna", "Ivanova", "anna@example.com", "2025550134")
     page.submit()

@@ -7,7 +7,6 @@ from selenium.webdriver.support.ui import WebDriverWait
 
 
 class RegistrationPage:
-    URL = "https://demoqa.com/automation-practice-form"
     _FIRST_NAME = (By.ID, "firstName")
     _LAST_NAME = (By.ID, "lastName")
     _EMAIL = (By.ID, "userEmail")
@@ -17,13 +16,14 @@ class RegistrationPage:
     _RESULT_TITLE = (By.ID, "example-modal-sizes-title-lg")
     _RESULT_ROWS = (By.CSS_SELECTOR, ".modal-content tbody tr")
 
-    def __init__(self, driver):
+    def __init__(self, driver, base_url):
         self.driver = driver
+        self.url = base_url.rstrip("/") + "/automation-practice-form"
         self.wait = WebDriverWait(driver, 15)
 
     @allure.step("Открыть форму регистрации DemoQA")
     def open(self):
-        self.driver.get(self.URL)
+        self.driver.get(self.url)
         self.wait.until(EC.visibility_of_element_located(self._FIRST_NAME))
 
     @allure.step("Заполнить данные студента")
