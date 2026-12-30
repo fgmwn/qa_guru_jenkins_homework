@@ -14,10 +14,11 @@ class TestSuccessfulLogin:
     @allure.title("Вход с верными данными")
     def test_valid_login(self, login_page, account, driver):
         login_page.login(account.login, account.password)
-        assert login_page.get_welcome_message() == f'Welcome, {account.login}!'
-        assert not login_page.is_form_visible()
-        assert login_page.is_logout_visible()
-        assert driver.get_window_size()['width'] == 1600
+        with allure.step("Проверить успешный вход и размер окна"):
+            assert login_page.get_welcome_message() == f'Welcome, {account.login}!'
+            assert not login_page.is_form_visible()
+            assert login_page.is_logout_visible()
+            assert driver.get_window_size()['width'] == 1600
 
     @pytest.mark.integration
     @allure.title("Выход из аккаунта")
@@ -25,10 +26,11 @@ class TestSuccessfulLogin:
         login_page.login(account.login, account.password)
         assert login_page.get_welcome_message() == f'Welcome, {account.login}!'
         login_page.logout()
-        assert login_page.is_form_visible()
-        assert not login_page.is_success_visible()
-        assert login_page.get_login_value() == ''
-        assert login_page.get_password_value() == ''
+        with allure.step("Проверить состояние формы после выхода"):
+            assert login_page.is_form_visible()
+            assert not login_page.is_success_visible()
+            assert login_page.get_login_value() == ''
+            assert login_page.get_password_value() == ''
         login_page.refresh()
         assert login_page.is_form_visible()
         assert not login_page.is_success_visible()
@@ -42,9 +44,10 @@ class TestSuccessfulLogin:
 @allure.title("Неверные учётные данные ({param_id})")
 def test_wrong_credentials(login_page, wrong_credentials_message, login, password):
     login_page.login(login, password)
-    assert login_page.get_error_message() == wrong_credentials_message
-    assert login_page.is_form_visible()
-    assert not login_page.is_success_visible()
+    with allure.step("Проверить сообщение и состояние формы"):
+        assert login_page.get_error_message() == wrong_credentials_message
+        assert login_page.is_form_visible()
+        assert not login_page.is_success_visible()
 
 
 @pytest.mark.negative
@@ -58,9 +61,10 @@ def test_wrong_credentials(login_page, wrong_credentials_message, login, passwor
 @allure.title("Валидация полей входа ({param_id})")
 def test_invalid_fields(login_page, login, password, expected):
     login_page.login(login, password)
-    assert login_page.get_error_message() == expected
-    assert login_page.is_form_visible()
-    assert not login_page.is_success_visible()
+    with allure.step("Проверить сообщение и состояние формы"):
+        assert login_page.get_error_message() == expected
+        assert login_page.is_form_visible()
+        assert not login_page.is_success_visible()
 
 
 @pytest.mark.viewport
