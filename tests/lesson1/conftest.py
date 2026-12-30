@@ -1,8 +1,15 @@
 """Фикстуры pytest: подготовка ресурсов и внедрение зависимостей в тесты."""
+import json
+import logging
 import os
 import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+import allure
 import pytest
 from selenium import webdriver
+from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.remote.client_config import ClientConfig
 from tests.lesson1.models import Account
 from tests.lesson1.pages.login_page import LoginPage
@@ -45,9 +52,48 @@ def viewport(request):
     return request.param
 
 
+def attach_browser_state(browser):
+    artifacts = (
+        ("Скриншот", allure.attachment_type.PNG, browser.get_screenshot_as_png),
+        ("HTML-код страницы", allure.attachment_type.HTML, lambda: browser.page_source),
+        ("Логи браузера", allure.attachment_type.TEXT,
+         lambda: json.dumps(browser.execute("getLog", {"type": "browser"})["value"], ensure_ascii=False, indent=2)),
+    )
+    for name, attachment_type, collect in artifacts:
+        try:
+            allure.attach(collect(), name=name, attachment_type=attachment_type)
+        except WebDriverException:
+            logging.getLogger(__name__).warning("Не удалось собрать вложение %s", name)
+
+
+def attach_video(session_id, config):
+    # Selenoid публикует готовую запись после закрытия сессии.
+    url = f"https://selenoid.qa.guru/video/{session_id}.mp4"
+    request = Request(url, headers=config.get_auth_header())
+    for attempt in range(10):
+        try:
+            with urlopen(request, timeout=10) as response:
+                video = response.read()
+            if video:
+                allure.attach(video, name="Видео", attachment_type=allure.attachment_type.MP4)
+                return
+        except HTTPError as error:
+            if error.code != 404:
+                logging.getLogger(__name__).warning("Видео Selenoid недоступно (HTTP %s)", error.code)
+                return
+        except (URLError, TimeoutError):
+            logging.getLogger(__name__).warning("Не удалось получить видео Selenoid")
+            return
+        if attempt < 9:
+            time.sleep(1)
+    logging.getLogger(__name__).warning("Selenoid не опубликовал запись до окончания ожидания")
+
+
 @pytest.fixture
 def driver(browser_settings, request):
     options = webdriver.ChromeOptions()
+    options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
+    config = None
     if browser_settings['headless']:
         options.add_argument('--headless=new')
     # Читаем метку теста через request — динамическая настройка окружения.
@@ -61,7 +107,7 @@ def driver(browser_settings, request):
             pytest.fail("Настрой SELENOID_USER и SELENOID_PASSWORD в Jenkins Credentials", pytrace=False)
         endpoint = "https://selenoid.qa.guru/wd/hub"
         config = ClientConfig(remote_server_addr=endpoint, username=username, password=password)
-        options.set_capability("selenoid:options", {"screenResolution": "1920x1080x24"})
+        options.set_capability("selenoid:options", {"screenResolution": "1920x1080x24", "enableVideo": True})
         browser = webdriver.Remote(command_executor=endpoint, options=options, client_config=config)
     else:
         browser = webdriver.Chrome(options=options)
@@ -69,7 +115,13 @@ def driver(browser_settings, request):
         browser.set_window_size(width, height)
         yield browser  # Объект браузера передаётся тесту и другим фикстурам.
     finally:
-        browser.quit()  # Работает и после падения проверки теста.
+        session_id = browser.session_id
+        try:
+            attach_browser_state(browser)
+        finally:
+            browser.quit()
+        if config is not None:
+            attach_video(session_id, config)
         print('[function] Chrome закрыт', flush=True)
 
 
