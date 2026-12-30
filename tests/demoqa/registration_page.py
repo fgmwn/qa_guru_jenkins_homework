@@ -1,6 +1,7 @@
 """Page Object учебной формы регистрации DemoQA."""
 import allure
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
@@ -43,7 +44,7 @@ class RegistrationPage:
 
     @allure.step("Отправить форму регистрации")
     def submit(self):
-        self._click(self._SUBMIT)
+        self.wait.until(EC.element_to_be_clickable(self._SUBMIT)).send_keys(Keys.ENTER)
 
     @allure.step("Прочитать подтверждение регистрации")
     def result(self):
